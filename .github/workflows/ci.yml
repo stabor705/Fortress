@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx astro sync
+      - run: npm run lint
+      - run: npx astro check
+      - run: npm run build
+
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      SMOKE_EMAIL: smoke@example.com
+      SMOKE_PASSWORD: local-only-smoke-password
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start local Supabase and provision smoke account
+        shell: bash
+        run: |
+          if ! npx --no-install supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "Local Supabase failed to start; reproduce locally to inspect startup diagnostics." >&2
+            exit 1
+          fi
+          npx --no-install supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          source "$RUNNER_TEMP/supabase.env"
+          printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\n' "$API_URL" "$ANON_KEY" > .dev.vars
+          SUPABASE_URL="$API_URL" SUPABASE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node scripts/seed-smoke-user.mjs
+          rm -f "$RUNNER_TEMP/supabase.env"
+      - run: npm run build
+      - name: Run smoke test against local Workers preview
+        shell: bash
+        run: |
+          npm run preview -- --port 4321 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://localhost:4321/; then
+              BASE_URL=http://localhost:4321 npm run smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Local preview did not become ready." >&2
+          exit 1
+      - if: always()
+        run: npx --no-install supabase stop --no-backup
+
+  deploy:
+    needs: [ci, smoke]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: fortress-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy Worker
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" &&
+            test -n "$SUPABASE_URL" && test -n "$SUPABASE_KEY" || {
+              echo "Required production deployment secrets are missing." >&2
+              exit 1
+            }
+          umask 077
+          secrets_file=$(mktemp "$RUNNER_TEMP/fortress-secrets.XXXXXXXX")
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_KEY: process.env.SUPABASE_KEY}))' "$secrets_file"
+          npx wrangler deploy --secrets-file "$secrets_file"
