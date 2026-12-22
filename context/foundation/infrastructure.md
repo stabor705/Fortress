@@ -16,6 +16,8 @@ tech_stack:
 
 The interview favored minimum cost, a single region, and external services; there is no strong platform familiarity. Persistent server-side connections are **unknown**, not ruled out. The PRD specifies a small private app without committed background jobs or realtime features, but no traffic or latency targets.
 
+**Deployment decision update:** The owner rejects Cloudflare billing activation and supplying payment details. Zero Trust/Access is excluded because its [documented onboarding](https://developers.cloudflare.com/cloudflare-one/setup/) requires payment details even for the Free plan. Previews will use a separate Supabase test project and app-level authentication; their home/signin pages and assets are publicly reachable. Use disposable data only and verify protected routes on both preview URLs. This supersedes the earlier Access requirement; the loss of the extra perimeter gate is accepted. Verify required Workers/observability features work without billing activation, and stop rather than upgrade if they do not.
+
 **Correction to the earlier discussion:** the existing Supabase SSR client accesses Supabase APIs over HTTPS; it does **not** require Hyperdrive or a PostgreSQL connection pool. Pooling is a separate consideration only if a direct PostgreSQL driver is introduced. [Cloudflare's Supabase guide](https://developers.cloudflare.com/workers/databases/third-party-integrations/supabase/) documents both approaches.
 
 ## Platform Comparison
@@ -71,13 +73,13 @@ Six months after launch, the owner finds that viewing bond holdings intermittent
 
 - The installed adapter is v14: v13+ removed Pages support and `astro dev`/`astro preview` run in `workerd`; old Pages and `Astro.locals.runtime` instructions are obsolete. [Astro adapter](https://docs.astro.build/en/guides/integrations-guide/cloudflare/)
 - Wrangler 4.156.0 labels `wrangler preview` **open beta** (checked 2026-11-28); its behavior may change. Previews do not inherit production secrets, and service bindings can still point at production.
-- Astro's own session feature can provision KV automatically; KV is eventually consistent. This is separate from the current Supabase cookie-based authentication.
-- A `workers.dev` preview is public by default, even with `noindex`; use Access and a separate Supabase project rather than relying on an obscure URL.
+- Astro's own session feature can provision KV automatically for production, but the first cloud preview failed until its SESSION binding had an explicit namespace ID. `wrangler.jsonc` now binds a dedicated preview-only KV namespace; do not reuse it for production. KV is eventually consistent and separate from Supabase cookie-based authentication.
+- A `workers.dev` preview is public by default, even with `noindex`. Under the owner's revised no-billing decision, use app-level authentication and a separate Supabase test project; never rely on an obscure URL or use production data.
 - Cloudflare announced Workers Logs pricing changes effective 2026-12-01; recheck observability costs before relying on retention. [Pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 
 ## Operational Story
 
-- **Preview deploys:** For a connected repository, enable Workers Builds preview builds with `npm run build` and `npx wrangler preview`; it can comment a URL on the PR. Alternatively build locally and use the same preview command. Preview is **open beta** in installed Wrangler (checked 2026-11-28). Use Cloudflare Access and a separate Supabase test project; configure preview secrets/bindings explicitly. GitHub Actions secrets are unavailable to fork PRs by default; do not expose credentials to untrusted fork code. [Previews](https://developers.cloudflare.com/workers/previews/) · [examples](https://developers.cloudflare.com/workers/previews/examples/)
+- **Preview deploys:** For the first release, build locally with `npm run build` and publish an owner-approved candidate with `npx wrangler preview`, supplying only preview secrets as specified in the deployment plan. Preview is **open beta** in installed Wrangler (checked 2026-11-28). Use app-level authentication and a separate Supabase test project with disposable data; configure preview secrets/bindings explicitly. Cloudflare Access and billing activation are excluded. Verify anonymous dashboard rejection and signin/signout on both returned URLs. Do not expose credentials to untrusted fork code or enable a competing Workers Builds production path. [Previews](https://developers.cloudflare.com/workers/previews/) · [examples](https://developers.cloudflare.com/workers/previews/examples/)
 - **Secrets:** Store `SUPABASE_URL` and `SUPABASE_KEY` as per-Worker encrypted secrets; use the Supabase publishable/anon key with RLS, not a service-role key. Local `.env` or `.dev.vars` remains uncommitted. Worker code can read its bindings; restrict deploy/edit permissions and keep the Cloudflare token in an environment variable or CI secret, not source control. A human rotates primary secrets and verifies the redeployed app.
 - **Rollback:** After human approval, inspect `npx wrangler versions list --json`, then `npx wrangler rollback <VERSION_ID> --yes`. Propagation takes time; no fixed revert time is guaranteed. Connected resources and Supabase migrations do not roll back; retained versions/assets and binding changes can constrain recovery. [Rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
 - **Approval:** A human approves production publication or rollback, secret rotation and destructive operations. An agent may inspect logs and prepare a preview with scoped credentials; dropping a database or deleting a project is human-only. Auto-deploy after an approved merge is acceptable if configured later.
@@ -85,17 +87,17 @@ Six months after launch, the owner finds that viewing bond holdings intermittent
 
 ## Risk Register
 
-| Risk                                                    | Source                        | Likelihood | Impact | Mitigation                                                                                        |
-| ------------------------------------------------------- | ----------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------- |
-| Unsupported Node dependency                             | Devil's advocate              | M          | H      | Exercise issue fetching and calculations with Astro's `workerd` preview before release.           |
-| CPU/request limits or upstream changes                  | Pre-mortem                    | M          | H      | Measure realistic holdings; monitor errors and usage; set alerts and review paid-tier limits.     |
-| Preview exposes or changes live financial data          | Pre-mortem                    | M          | H      | Require Access, separate Supabase project and test credentials; verify bindings and RLS.          |
-| Rollback incompatible with database or assets           | Devil's advocate              | M          | H      | Use backward-compatible migrations; retain recovery procedures and verify schema before rollback. |
-| Future always-on workload unsupported                   | Devil's advocate              | L          | M      | Confirm persistence requirements before design; reassess Fly/Railway if needed.                   |
-| Preview workflow changes or uses production bindings    | Unknown unknowns              | M          | H      | Treat open-beta previews as provisional; audit bindings and pin the lockfile.                     |
-| Incorrect assumption that Supabase API needs Hyperdrive | Research finding              | M          | M      | Keep current HTTPS client; assess Hyperdrive only for a future direct PostgreSQL driver.          |
-| Sensitive values in logs or changed log pricing         | Pre-mortem / Unknown unknowns | M          | H      | Redact application logs and revisit retention and pricing after 2026-12-01.                       |
-| Pages instructions conflict with installed adapter      | Unknown unknowns              | H          | M      | Keep the stack contract aligned with Workers; never use Pages deploy commands.                    |
+| Risk                                                    | Source                        | Likelihood | Impact | Mitigation                                                                                                   |
+| ------------------------------------------------------- | ----------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| Unsupported Node dependency                             | Devil's advocate              | M          | H      | Exercise issue fetching and calculations with Astro's `workerd` preview before release.                      |
+| CPU/request limits or upstream changes                  | Pre-mortem                    | M          | H      | Measure realistic holdings; monitor errors and usage; set alerts and review paid-tier limits.                |
+| Preview exposes or changes live financial data          | Pre-mortem                    | M          | H      | Use app auth, separate Supabase/test data; verify protected routes, bindings and future RLS. No Access gate. |
+| Rollback incompatible with database or assets           | Devil's advocate              | M          | H      | Use backward-compatible migrations; retain recovery procedures and verify schema before rollback.            |
+| Future always-on workload unsupported                   | Devil's advocate              | L          | M      | Confirm persistence requirements before design; reassess Fly/Railway if needed.                              |
+| Preview workflow changes or uses production bindings    | Unknown unknowns              | M          | H      | Treat open-beta previews as provisional; audit bindings and pin the lockfile.                                |
+| Incorrect assumption that Supabase API needs Hyperdrive | Research finding              | M          | M      | Keep current HTTPS client; assess Hyperdrive only for a future direct PostgreSQL driver.                     |
+| Sensitive values in logs or changed log pricing         | Pre-mortem / Unknown unknowns | M          | H      | Redact application logs and revisit retention and pricing after 2026-12-01.                                  |
+| Pages instructions conflict with installed adapter      | Unknown unknowns              | H          | M      | Keep the stack contract aligned with Workers; never use Pages deploy commands.                               |
 
 ## Getting Started
 
