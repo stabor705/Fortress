@@ -196,24 +196,24 @@ The migration adds a new table and policies; existing accounts and the prior Wor
 
 #### Automated
 
-- [x] 1.1 A fresh task-owned local Supabase starts with the holdings migration applied.
-- [x] 1.2 `npx --no-install supabase test db` passes owner isolation, write permission, duplicate-date and database input checks.
+- [x] 1.1 A fresh task-owned local Supabase starts with the holdings migration applied. — e809a97
+- [x] 1.2 `npx --no-install supabase test db` passes owner isolation, write permission, duplicate-date and database input checks. — e809a97
 
 #### Manual
 
-- [x] 1.3 Reviewer confirms the migration is additive and grants authenticated users only owner-scoped read and create access.
+- [x] 1.3 Reviewer confirms the migration is additive and grants authenticated users only owner-scoped read and create access. — e809a97
 
 ### Phase 2: Dashboard entry and revisit
 
 #### Automated
 
-- [ ] 2.1 `npm run lint`, `npm run astro -- check`, and `npm run build` pass.
-- [ ] 2.2 `node --test src/lib/edo-holding-input.test.ts` proves Warsaw today is inclusive across a UTC day boundary and rejects impossible dates, future dates, fractional, zero and overflowing counts.
-- [ ] 2.3 `npm run smoke` on the local Workers preview passes existing auth checks and proves private create, validation, no-store, same-date separation and revisit after re-authentication.
+- [x] 2.1 `npm run lint`, `npm run astro -- check`, and `npm run build` pass.
+- [x] 2.2 `node --test src/lib/edo-holding-input.test.ts` proves Warsaw today is inclusive across a UTC day boundary and rejects impossible dates, future dates, fractional, zero and overflowing counts.
+- [x] 2.3 `npm run smoke` on the local Workers preview passes existing auth checks and proves private create, validation, no-store, same-date separation and revisit after re-authentication.
 
 #### Manual
 
-- [ ] 2.4 In local preview, the owner can use the labelled form by keyboard, see a clear empty state or readable input errors, and revisit separate rows after signing back in.
+- [x] 2.4 In local preview, the owner can use the labelled form by keyboard, see a clear empty state or readable input errors, and revisit separate rows after signing back in.
 
 ### Phase 3: Release readiness
 
