@@ -43,6 +43,7 @@ async function request(path, { method = "GET", form } = {}) {
   return {
     status: response.status,
     location: response.headers.get("location") ?? "",
+    cacheControl: response.headers.get("cache-control"),
     body: await response.text(),
   };
 }
@@ -51,20 +52,38 @@ const steps = [
   ["home renders without signup link", () => request("/"), { status: 200, absent: "/auth/signup" }],
   ["signup page removed", () => request("/auth/signup"), { status: 404 }],
   ["signup endpoint removed", () => request("/api/auth/signup", { method: "POST" }), { status: 404 }],
-  ["dashboard redirects anonymous user", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+  [
+    "dashboard redirects anonymous user",
+    () => request("/dashboard"),
+    { status: 302, location: "/auth/signin", cacheControl: "private, no-store" },
+  ],
+  ["signin page is not cacheable", () => request("/auth/signin"), { status: 200, cacheControl: "private, no-store" }],
   [
     "signin rejects wrong password",
     () => request("/api/auth/signin", { method: "POST", form: { email, password: "wrong" } }),
-    { status: 302, locationPrefix: "/auth/signin?error=" },
+    { status: 302, locationPrefix: "/auth/signin?error=", cacheControl: "private, no-store" },
   ],
   [
     "signin accepts correct password",
     () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/" },
+    { status: 302, location: "/", cacheControl: "private, no-store" },
   ],
-  ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
-  ["signout clears session", () => request("/api/auth/signout", { method: "POST" }), { status: 302, location: "/" }],
-  ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
+  [
+    "dashboard renders for signed-in user",
+    () => request("/dashboard"),
+    { status: 200, cacheControl: "private, no-store" },
+  ],
+  ["signed-in home is not cacheable", () => request("/"), { status: 200, cacheControl: "private, no-store" }],
+  [
+    "signout clears session",
+    () => request("/api/auth/signout", { method: "POST" }),
+    { status: 302, location: "/", cacheControl: "private, no-store" },
+  ],
+  [
+    "dashboard redirects after signout",
+    () => request("/dashboard"),
+    { status: 302, location: "/auth/signin", cacheControl: "private, no-store" },
+  ],
 ];
 
 let failed = 0;
@@ -74,11 +93,17 @@ for (const [name, run, expected] of steps) {
     actual.status === expected.status &&
     (expected.location === undefined || actual.location === expected.location) &&
     (expected.locationPrefix === undefined || actual.location.startsWith(expected.locationPrefix)) &&
+    (expected.cacheControl === undefined || actual.cacheControl === expected.cacheControl) &&
     (expected.absent === undefined || !actual.body.includes(expected.absent));
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
     console.log(`      expected ${expected.status} ${expected.location ?? expected.locationPrefix ?? ""}`);
+    if (expected.cacheControl !== undefined && actual.cacheControl !== expected.cacheControl) {
+      console.log(
+        `      expected Cache-Control: ${expected.cacheControl}; received: ${actual.cacheControl ?? "(absent)"}`,
+      );
+    }
   }
 }
 
