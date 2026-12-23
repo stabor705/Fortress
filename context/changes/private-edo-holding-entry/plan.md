@@ -26,7 +26,7 @@ The signed-in user can use the dashboard to add and revisit EDO holdings. EDO is
 
 ## Implementation Approach
 
-Build the owner-only table and verify its policies first. Build on the existing Astro dashboard with a native form posting back to `/dashboard` so the same page can show safe field errors without putting values in a URL or requiring JavaScript. Successful POSTs use a redirect back to GET; the database remains the source of truth. Use the existing local runtime smoke job, then follow the approved manual preview and production migration order.
+Build the owner-only table and verify its policies first. Build on the existing Astro dashboard with a native form posting back to `/dashboard` so the same page can show safe field errors without putting values in a URL or requiring JavaScript. Successful POSTs use a redirect back to GET; the database remains the source of truth. Use the existing local runtime smoke job, then follow the separately approved manual preview and production migration order in Phase 4.
 
 ## Critical Implementation Details
 
@@ -125,7 +125,7 @@ Connect the native EDO form and saved list to the existing signed-in dashboard.
 
 ### Overview
 
-Require local database and application evidence before release and record the manual migration order for the two hosted environments.
+Complete local release evidence and document the owner-run migration order for the hosted environments. Hosted operations and verification are deferred to Phase 4.
 
 ### Changes Required:
 
@@ -143,7 +143,7 @@ Require local database and application evidence before release and record the ma
 
 **Intent**: Document setup with the new schema and prevent release of an app that depends on a missing table.
 
-**Contract**: Replace Auth-only setup statements where they describe the current app, update local testing instructions, and document the new release procedure without rewriting historical deployment evidence. With separate owner approval, apply and verify the tracked migration in the isolated preview project before publishing the candidate with preview-only credentials; use disposable holdings. After preview acceptance, the owner confirms the production target, applies and verifies the same additive migration there before merging, and lets the existing job deploy the Worker. If a target is wrong, migration verification fails, or isolation is not confirmed, stop and do not merge. No hosted migration, upload, or merge is authorized by this plan.
+**Contract**: Replace Auth-only setup statements where they describe the current app, update local testing instructions, and document the new release procedure without rewriting historical deployment evidence. Record the owner-run sequence: with separate approval, apply and verify the tracked migration in the isolated preview project before publishing the candidate with preview-only credentials; use disposable holdings. After preview acceptance, the owner confirms the production target, applies and verifies the same additive migration there before merging, and lets the existing job deploy the Worker. If a target is wrong, migration verification fails, or isolation is not confirmed, stop and do not merge. Phase 3 performs no hosted migration, upload, or merge.
 
 ### Success Criteria:
 
@@ -151,12 +151,41 @@ Require local database and application evidence before release and record the ma
 
 - Both CI workflow copies agree and the candidate passes the existing `ci` and `smoke` gates with the new checks.
 
+**Implementation Note**: Phase 3 closes on its local automated checks and commit. Hosted migration, upload, and verification are deferred to Phase 4 and require the applicable owner approvals; no remote operation is authorized by this phase.
+
+## Phase 4: Hosted release verification
+
+### Overview
+
+When network access and owner approvals are available, validate the candidate against the isolated preview and confirm production schema readiness before merge. These are owner-run release operations, not automated CI actions.
+
+### Changes Required:
+
+#### 1. Preview migration and candidate verification
+
+**Files**: `supabase/migrations/20261223101239_create_edo_holdings.sql`, `context/deployment/deploy-plan.md`
+
+**Intent**: Complete the deferred hosted preview validation using the approved isolated project and disposable holdings.
+
+**Contract**: The owner confirms the recorded preview target, applies and verifies the tracked migration, and uploads the candidate using preview-only credentials. Verify the migrated schema, disposable create and revisit, and anonymous sign-in redirect. If connectivity fails or the target or isolation is uncertain, stop and leave this criterion pending.
+
+#### 2. Production schema readiness
+
+**Files**: `supabase/migrations/20261223101239_create_edo_holdings.sql`, `context/deployment/deploy-plan.md`
+
+**Intent**: Confirm the production schema is ready for the existing Worker release process after preview acceptance.
+
+**Contract**: After preview acceptance, the owner confirms the production target and that public signup remains disabled, then applies and verifies the same additive migration before merge. The existing protected workflow deploys the Worker after merge; this phase does not merge or deploy to production.
+
+### Success Criteria:
+
 #### Manual Verification:
 
-- On the separately approved isolated preview, the owner verifies the migrated schema, disposable create and revisit, and anonymous sign-in redirect before authorizing production migration.
+- With owner approval and connectivity available, the owner verifies the isolated preview migration, candidate upload, disposable create and revisit, and anonymous sign-in redirect.
 - Before merging, the owner confirms the migration is applied in the production Supabase project and public signup remains disabled.
+- After the approved release, the owner verifies signed-in dashboard availability and `Cache-Control: private, no-store` without using disposable records in production.
 
-**Implementation Note**: Pause for owner confirmation before any hosted operation. After an approved release, verify signed-in dashboard availability and no-store without using disposable records in production.
+**Implementation Note**: Do not start hosted operations until the required connectivity and owner approvals are available. If a target is wrong, isolation is not confirmed, or any verification fails, stop and leave the affected criterion pending. After an approved release, verify signed-in dashboard availability and no-store without using disposable records in production.
 
 ## Testing Strategy
 
@@ -171,7 +200,7 @@ Require local database and application evidence before release and record the ma
 ### Manual Testing Steps:
 
 1. In local preview, use the form by keyboard, validate a rejected entry, and save two separate purchases dated the same day. Sign out and back in to revisit them.
-2. With separate approval, repeat the normal signed-in and anonymous journey on isolated preview, then confirm production schema readiness before merge.
+2. In Phase 4, with the required approval and connectivity, repeat the normal signed-in and anonymous journey on isolated preview, then confirm production schema readiness before merge.
 
 ## Performance Considerations
 
@@ -207,21 +236,24 @@ The migration adds a new table and policies; existing accounts and the prior Wor
 
 #### Automated
 
-- [x] 2.1 `npm run lint`, `npm run astro -- check`, and `npm run build` pass.
-- [x] 2.2 `node --test src/lib/edo-holding-input.test.ts` proves Warsaw today is inclusive across a UTC day boundary and rejects impossible dates, future dates, fractional, zero and overflowing counts.
-- [x] 2.3 `npm run smoke` on the local Workers preview passes existing auth checks and proves private create, validation, no-store, same-date separation and revisit after re-authentication.
+- [x] 2.1 `npm run lint`, `npm run astro -- check`, and `npm run build` pass. — 189c6b5
+- [x] 2.2 `node --test src/lib/edo-holding-input.test.ts` proves Warsaw today is inclusive across a UTC day boundary and rejects impossible dates, future dates, fractional, zero and overflowing counts. — 189c6b5
+- [x] 2.3 `npm run smoke` on the local Workers preview passes existing auth checks and proves private create, validation, no-store, same-date separation and revisit after re-authentication. — 189c6b5
 
 #### Manual
 
-- [x] 2.4 In local preview, the owner can use the labelled form by keyboard, see a clear empty state or readable input errors, and revisit separate rows after signing back in.
+- [x] 2.4 In local preview, the owner can use the labelled form by keyboard, see a clear empty state or readable input errors, and revisit separate rows after signing back in. — 189c6b5
 
 ### Phase 3: Release readiness
 
 #### Automated
 
-- [ ] 3.1 Both CI workflow copies agree and the candidate passes the existing `ci` and `smoke` gates with the new checks.
+- [x] 3.1 Both CI workflow copies agree and the candidate passes the existing `ci` and `smoke` gates with the new checks.
+
+### Phase 4: Hosted release verification
 
 #### Manual
 
-- [ ] 3.2 On the separately approved isolated preview, the owner verifies the migrated schema, disposable create and revisit, and anonymous sign-in redirect before authorizing production migration.
-- [ ] 3.3 Before merging, the owner confirms the migration is applied in the production Supabase project and public signup remains disabled.
+- [ ] 4.1 With owner approval and connectivity available, the owner verifies the isolated preview migration, candidate upload, disposable create and revisit, and anonymous sign-in redirect.
+- [ ] 4.2 Before merging, the owner confirms the migration is applied in the production Supabase project and public signup remains disabled.
+- [ ] 4.3 After the approved release, the owner verifies signed-in dashboard availability and `Cache-Control: private, no-store` without using disposable records in production.

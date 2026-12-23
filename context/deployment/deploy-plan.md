@@ -66,6 +66,16 @@ Observability is enabled. A bounded, redacted CLI tail attempt captured no event
 - On this host, the verified Wrangler command uses Node 26.13.0 and `NODE_OPTIONS="--use-system-ca --dns-result-order=ipv4first"`. No extra certificate file or disabled TLS verification is needed. Supply local credentials through a secure environment-loading method.
 - Reading Cloudflare subscriptions returned permission error 10000 (HTTP 403), so no billing permissions were requested. The owner confirmed the account remains free/no-billing. Preview and production publication with KV/Images bindings succeeded without any billing-activation step. Stay within the documented free limits.
 
+## Future release procedure: EDO holdings
+
+The current application now depends on the additive migration `supabase/migrations/20261223101239_create_edo_holdings.sql`. This procedure describes the required order for a future release; it records no migration, upload, or merge and does not authorize any hosted operation. Each hosted step requires separate owner approval.
+
+1. **Prepare the candidate locally.** Keep both CI workflow copies aligned. The required `ci` job runs the focused holdings input tests. The required `smoke` job starts a fresh local Supabase stack, applies the tracked migrations, runs the database tests, provisions its disposable account using the service-role key only against local Supabase, then runs the expanded smoke journey against the local production preview. Require both existing checks to pass before proceeding.
+2. **Migrate and accept isolated preview.** With separate owner approval, first confirm the exact preview Supabase project identity and isolation from production. Apply the tracked migration there and verify the table, owner-only RLS and grants. Only after migration verification, publish the candidate with preview-only credentials. Use disposable holdings to verify signed-in create and revisit, and confirm anonymous dashboard access redirects to sign-in without caching. Do not use production credentials or data in preview.
+3. **Migrate production before merge.** After preview acceptance, the owner confirms the exact production Supabase target and, with separate approval, applies and verifies the same additive migration there. Confirm public signup remains disabled. Only then may the owner merge the approved candidate; the existing gated workflow deploys the Worker after its required checks succeed.
+4. **Stop on any uncertainty or failure.** If the target identity is wrong, migration verification fails, or preview isolation is not confirmed, stop and do not merge. No hosted migration, preview upload, production upload, or merge is authorized by this plan.
+5. **Verify after an approved release.** Verify signed-in dashboard availability and `Cache-Control: private, no-store`. Do not create disposable holdings or otherwise use disposable records in production.
+
 The local Worker build and dry-run use the `fortress` name. Public signup routes were removed, while local Supabase disables global signup but keeps the email provider enabled for existing users. The deployment workflow defaults to disabled until the human explicitly sets `PRODUCTION_DEPLOY_ENABLED=true` after protecting `master` and configuring production secrets.
 
 ## Outcome and boundaries
