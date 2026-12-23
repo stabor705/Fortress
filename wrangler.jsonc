@@ -12,5 +12,12 @@
   "observability": {
     "enabled": true,
   },
-  "previews": {},
+  "previews": {
+    "kv_namespaces": [
+      {
+        "binding": "SESSION",
+        "id": "ceed623e7cd64061a8762da75c7e6551",
+      },
+    ],
+  },
 }
