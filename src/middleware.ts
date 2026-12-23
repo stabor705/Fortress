@@ -15,11 +15,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.user = null;
   }
 
-  if (PROTECTED_ROUTES.some((route) => context.url.pathname.startsWith(route))) {
-    if (!context.locals.user) {
-      return context.redirect("/auth/signin");
-    }
+  const isProtectedRoute = PROTECTED_ROUTES.some((route) => context.url.pathname.startsWith(route));
+  const response = isProtectedRoute && !context.locals.user ? context.redirect("/auth/signin") : await next();
+
+  if (
+    isProtectedRoute ||
+    context.locals.user ||
+    context.url.pathname.startsWith("/auth/") ||
+    context.url.pathname.startsWith("/api/auth/")
+  ) {
+    response.headers.set("Cache-Control", "private, no-store");
   }
 
-  return next();
+  return response;
 });
