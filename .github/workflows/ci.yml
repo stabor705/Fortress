@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npx astro sync
       - run: npm run lint
+      - run: node --test src/lib/edo-holding-input.test.ts
       - run: npx astro check
       - run: npm run build
 
@@ -36,13 +37,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Start local Supabase and provision smoke account
+      - name: Start fresh local Supabase, apply migrations, and run database tests
         shell: bash
         run: |
           if ! npx --no-install supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
             echo "Local Supabase failed to start; reproduce locally to inspect startup diagnostics." >&2
             exit 1
           fi
+          npx --no-install supabase db reset
+          npx --no-install supabase test db
           npx --no-install supabase status -o env > "$RUNNER_TEMP/supabase.env"
           source "$RUNNER_TEMP/supabase.env"
           printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\n' "$API_URL" "$ANON_KEY" > .dev.vars

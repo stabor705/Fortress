@@ -1,27 +1,203 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { getWarsawCalendarDate, validateEdoHoldingInput } from "@/lib/edo-holding-input";
+import { EDO_HOLDINGS_PAGE_SIZE, insertEdoHolding, listEdoHoldings } from "@/lib/edo-holdings";
+import { createClient } from "@/lib/supabase";
 
 const { user } = Astro.locals;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const todayInWarsaw = getWarsawCalendarDate();
+let purchaseDateValue = "";
+let bondCountValue = "";
+let purchaseDateError: string | undefined;
+let bondCountError: string | undefined;
+let formMessage: string | undefined;
+
+if (Astro.request.method === "POST") {
+  let submitted: { purchase_date?: unknown; bond_count?: unknown } = {};
+  try {
+    const formData = await Astro.request.formData();
+    submitted = {
+      purchase_date: formData.get("purchase_date"),
+      bond_count: formData.get("bond_count"),
+    };
+  } catch {
+    formMessage = "The submitted form could not be read. Please check the fields and try again.";
+  }
+
+  purchaseDateValue = typeof submitted.purchase_date === "string" ? submitted.purchase_date : "";
+  bondCountValue = typeof submitted.bond_count === "string" ? submitted.bond_count : "";
+
+  if (!formMessage) {
+    const validation = validateEdoHoldingInput(submitted);
+    if (!validation.success) {
+      Astro.response.status = 400;
+      purchaseDateError = validation.errors.purchase_date;
+      bondCountError = validation.errors.bond_count;
+    } else if (!supabase || !user) {
+      Astro.response.status = 503;
+      formMessage = "We couldn't save your purchase. Please try again later.";
+    } else {
+      const saved = await insertEdoHolding(supabase, user.id, validation.data);
+      if (saved.success) return Astro.redirect("/dashboard", 303);
+
+      Astro.response.status = 503;
+      formMessage = "We couldn't save your purchase. Please try again later.";
+    }
+  } else {
+    Astro.response.status = 400;
+  }
+}
+
+const pageValue = Astro.url.searchParams.get("page") ?? "1";
+const rawPage = /^\d+$/.test(pageValue) ? Number(pageValue) : 1;
+const page =
+  Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= Number.MAX_SAFE_INTEGER / EDO_HOLDINGS_PAGE_SIZE
+    ? rawPage
+    : 1;
+const holdingsResult =
+  supabase && user ? await listEdoHoldings(supabase, page) : { success: false as const, error: "unavailable" as const };
+const holdings = holdingsResult.success ? holdingsResult.data.rows : [];
+const hasMore = holdingsResult.success && holdingsResult.data.hasMore;
+const listUnavailable = !holdingsResult.success;
+if (listUnavailable && Astro.request.method === "GET") Astro.response.status = 503;
+const previousPageUrl = `/dashboard?page=${page - 1}`;
+const nextPageUrl = `/dashboard?page=${page + 1}`;
 ---
 
 <Layout title="Dashboard">
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center text-white backdrop-blur-xl">
-      <h1 class="mb-4 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
-        Dashboard
-      </h1>
-      <p class="text-blue-100/80">
-        Welcome, <span class="font-semibold text-white">{user?.email}</span>
-      </p>
-      <p class="mt-2 text-sm text-blue-100/50">This page is only for authenticated users.</p>
-      <form method="POST" action="/api/auth/signout" class="mt-6">
-        <button
-          type="submit"
-          class="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm transition-colors hover:bg-white/20"
-        >
-          Sign out
-        </button>
-      </form>
+  <main class="bg-cosmic min-h-screen px-4 py-10 text-white sm:px-6">
+    <div class="mx-auto max-w-3xl">
+      <header class="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
+            EDO holdings
+          </h1>
+          <p class="mt-2 text-sm text-blue-100/80">
+            Welcome, <span class="font-semibold text-white">{user?.email}</span>
+          </p>
+        </div>
+        <form method="POST" action="/api/auth/signout">
+          <button
+            type="submit"
+            class="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm transition-colors hover:bg-white/20"
+          >
+            Sign out
+          </button>
+        </form>
+      </header>
+
+      <section
+        aria-labelledby="add-holding-heading"
+        class="mb-8 rounded-2xl border border-white/10 bg-white/10 p-6 backdrop-blur-xl"
+      >
+        <h2 id="add-holding-heading" class="mb-5 text-xl font-semibold">
+          Add a purchase
+        </h2>
+        {formMessage && (
+          <p role="alert" class="mb-4 rounded-lg border border-red-300/30 bg-red-950/30 p-3 text-sm text-red-100">
+            {formMessage}
+          </p>
+        )}
+        <form method="POST" action="/dashboard" class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label for="purchase_date" class="mb-2 block text-sm font-medium">
+              Purchase date
+            </label>
+            <input
+              id="purchase_date"
+              name="purchase_date"
+              type="date"
+              min="0001-01-01"
+              max={todayInWarsaw}
+              required
+              value={purchaseDateValue}
+              aria-invalid={purchaseDateError ? "true" : undefined}
+              aria-describedby={purchaseDateError ? "purchase-date-error" : undefined}
+              class="w-full rounded-lg border border-white/20 bg-slate-950/70 px-3 py-2 text-white"
+            />
+            {purchaseDateError && (
+              <p id="purchase-date-error" class="mt-2 text-sm text-red-200">
+                {purchaseDateError}
+              </p>
+            )}
+          </div>
+          <div>
+            <label for="bond_count" class="mb-2 block text-sm font-medium">
+              Number of bonds
+            </label>
+            <input
+              id="bond_count"
+              name="bond_count"
+              type="number"
+              min="1"
+              max="2147483647"
+              step="1"
+              required
+              inputmode="numeric"
+              value={bondCountValue}
+              aria-invalid={bondCountError ? "true" : undefined}
+              aria-describedby={bondCountError ? "bond-count-error" : undefined}
+              class="w-full rounded-lg border border-white/20 bg-slate-950/70 px-3 py-2 text-white"
+            />
+            {bondCountError && (
+              <p id="bond-count-error" class="mt-2 text-sm text-red-200">
+                {bondCountError}
+              </p>
+            )}
+          </div>
+          <p class="text-sm text-blue-100/80 sm:col-span-2">Bond type: EDO</p>
+          <div class="sm:col-span-2">
+            <button
+              type="submit"
+              class="rounded-lg bg-blue-500 px-5 py-2.5 font-semibold text-white transition-colors hover:bg-blue-400"
+            >
+              Save purchase
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section
+        aria-labelledby="saved-holdings-heading"
+        class="rounded-2xl border border-white/10 bg-white/10 p-6 backdrop-blur-xl"
+      >
+        <h2 id="saved-holdings-heading" class="mb-5 text-xl font-semibold">
+          Saved purchases
+        </h2>
+        {listUnavailable ? (
+          <p role="status" class="text-blue-100/80">
+            Saved purchases are temporarily unavailable. Please try again later.
+          </p>
+        ) : holdings.length === 0 ? (
+          <p class="text-blue-100/80">No purchases saved yet.</p>
+        ) : (
+          <>
+            <ul class="divide-y divide-white/10">
+              {holdings.map((holding) => (
+                <li class="flex flex-wrap items-center justify-between gap-2 py-4 first:pt-0 last:pb-0">
+                  <span>{holding.purchase_date}</span>
+                  <span>{holding.bond_count} EDO bonds</span>
+                </li>
+              ))}
+            </ul>
+            <nav aria-label="Saved purchase pages" class="mt-6 flex justify-between">
+              {page > 1 ? (
+                <a class="text-blue-200 underline hover:text-white" href={previousPageUrl}>
+                  Newer purchases
+                </a>
+              ) : (
+                <span />
+              )}
+              {hasMore && (
+                <a class="text-blue-200 underline hover:text-white" href={nextPageUrl}>
+                  Older purchases
+                </a>
+              )}
+            </nav>
+          </>
+        )}
+      </section>
     </div>
-  </div>
+  </main>
 </Layout>
