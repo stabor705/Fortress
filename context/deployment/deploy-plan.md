@@ -28,6 +28,10 @@ The owner reported successful preview login, dashboard access, logout and dashbo
 
 The owner confirmed the preview project's Supabase Authentication URL Configuration uses the stable preview origin with only necessary redirect URLs, and GitHub's production environment contains production, not preview, Supabase credentials. Secret values were not shared or read back. The owner also confirmed the now-live production app rejects preview-only credentials.
 
+### EDO preview verification attempt (2026-12-28)
+
+The tracked EDO holdings migration `20261223101239_create_edo_holdings.sql` was verified against the isolated preview project `bdmuzkvnhxszkhxgvwab`: Supabase reported the remote database up to date and the local and remote migration versions matched. The candidate was built and uploaded with preview-only `SUPABASE_URL` and `SUPABASE_KEY` secrets, producing preview deployment 3 (`8f5128e4-08bd-43f9-a8fb-377a7aa1712e`) at `https://8f5128e4-fortress.stabor7.workers.dev`; the stable preview remains `https://first-preview-fortress.stabor7.workers.dev`. Both URLs returned HTTP 200 for `/` and `/auth/signin`, redirected anonymous `/dashboard` requests to `/auth/signin`, and returned `Cache-Control: private, no-store` on protected/auth responses. Anonymous POST `/api/auth/signout` returned HTTP 302 to `/` with the same no-store policy. No disposable authenticated holding was created during this attempt; preview create/revisit remains owner verification work.
+
 ## First production release
 
 | Resource                  | Verified value                                                                                                                         |

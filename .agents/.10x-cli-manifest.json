@@ -2,10 +2,10 @@
   "package": "@przeprogramowani/10x-cli",
   "version": "1.25.0",
   "manifestVersion": 3,
-  "lastApplied": "2026-12-23T09:51:14.472Z",
-  "lessonId": "m2l2",
+  "lastApplied": "2026-12-28T20:27:19.753Z",
+  "lessonId": "m1l1",
   "course": "10xdevs4",
-  "tool": "copilot",
+  "tool": "codex",
   "files": {
     "skills": {
       "10x-idea-check": {
@@ -268,7 +268,7 @@
   },
   "lessons": {
     "m1l1": {
-      "appliedAt": "2026-11-01T17:16:27.679Z",
+      "appliedAt": "2026-12-28T20:27:19.753Z",
       "skills": {
         "10x-idea-check": {
           "files": [
@@ -300,12 +300,12 @@
       "configs": [],
       "representation": {
         "lang": "en",
-        "tool": "copilot",
+        "tool": "codex",
         "courseRules": true,
         "rules": true
       },
-      "installedReleaseId": "r-5a881691e49bc76caa8246859885fd0f6213df0a3841d25e221fa9294a2b4673",
-      "installedManifestHash": "11d85eaf9ca2fe01249cc24a43f5b6aca196b16fb79576a3d3a29bc08ba9863d"
+      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
+      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
     },
     "m1l2": {
       "appliedAt": "2026-11-02T20:15:17.888Z",
@@ -361,15 +361,7 @@
       "prompts": [
         "skill-explainer.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-5a881691e49bc76caa8246859885fd0f6213df0a3841d25e221fa9294a2b4673",
-      "installedManifestHash": "11d85eaf9ca2fe01249cc24a43f5b6aca196b16fb79576a3d3a29bc08ba9863d"
+      "configs": []
     },
     "m1l3": {
       "appliedAt": "2026-11-17T17:35:59.641Z",
@@ -443,15 +435,7 @@
       "prompts": [
         "skill-explainer.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
-      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
+      "configs": []
     },
     "m1l4": {
       "appliedAt": "2026-11-22T11:36:47.528Z",
@@ -540,15 +524,7 @@
       "prompts": [
         "skill-explainer.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
-      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
+      "configs": []
     },
     "m1l5": {
       "appliedAt": "2026-11-22T12:27:17.768Z",
@@ -647,15 +623,7 @@
         "m1l5-3-extend-prerequisites.md",
         "m1l5-4-store-plan.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
-      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
+      "configs": []
     },
     "m2l1": {
       "appliedAt": "2026-12-23T09:28:48.616Z",
@@ -760,15 +728,7 @@
         "m1l5-3-extend-prerequisites.md",
         "m1l5-4-store-plan.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
-      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
+      "configs": []
     },
     "m2l2": {
       "appliedAt": "2026-12-23T09:51:14.472Z",
@@ -921,25 +881,17 @@
         "m1l5-3-extend-prerequisites.md",
         "m1l5-4-store-plan.md"
       ],
-      "configs": [],
-      "representation": {
-        "lang": "en",
-        "tool": "copilot",
-        "courseRules": true,
-        "rules": true
-      },
-      "installedReleaseId": "r-75b2f5248dc4fb09c82cf0d917b335627abacf5796ae27cc42667af18fe5b346",
-      "installedManifestHash": "e3a109d71a1e07423e6285992a83f4555bcbaab925ad85ea3e3b759132f19afb"
+      "configs": []
     }
   },
   "managedRules": {
-    "path": ".github/copilot-instructions.md",
+    "path": "AGENTS.md",
     "begin": "<!-- BEGIN @przeprogramowani/10x-cli -->",
     "end": "<!-- END @przeprogramowani/10x-cli -->",
-    "upstreamHash": "7f81548eb0beaec80d61a0a43b86031a00644294afb519d00abc502aece8cb29"
+    "upstreamHash": "2fb67c4eb0833526027f83568b0ca5824caf819b55d470a93593a5aab054c137"
   },
   "toolkit": {
     "version": "v2.62.0",
-    "recordedAt": "2026-12-23T09:51:14.588Z"
+    "recordedAt": "2026-12-28T20:27:19.865Z"
   }
 }
